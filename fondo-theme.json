@@ -1,0 +1,70 @@
+{
+  "name": "Fondo personalizado",
+  "description": "Cambia TU_ENLACE por el enlace https de tu imagen o GIF",
+  "authors": [
+    {
+      "name": "YeruzaDC"
+    }
+  ],
+  "spec": 2,
+  "semanticColors": {
+    "BACKGROUND_PRIMARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_SECONDARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_SECONDARY_ALT": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_TERTIARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_MOBILE_PRIMARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_MOBILE_SECONDARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BACKGROUND_FLOATING": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "CHAT_BACKGROUND": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BG_BASE_PRIMARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BG_BASE_SECONDARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BG_BASE_TERTIARY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BG_SURFACE_OVERLAY": [
+      "#0000008c",
+      "#0000008c"
+    ],
+    "BG_SURFACE_RAISED": [
+      "#0000008c",
+      "#0000008c"
+    ]
+  },
+  "rawColors": {},
+  "background": {
+    "url": "https://yeruzadc.github.io/fls/fondo.jpg",
+    "blur": 0,
+    "alpha": 1
+  }
+}

@@ -12,7 +12,7 @@ if (storage.blur === undefined) storage.blur = "0";
 if (storage.imgAlpha === undefined) storage.imgAlpha = "100";
 if (storage.layerAlpha === undefined) storage.layerAlpha = "55";
 if (storage.light === undefined) storage.light = false;
-if (storage.prevTheme === undefined) storage.prevTheme = null;
+if (storage.prevThemeId === undefined) storage.prevThemeId = "";
 storage.status = "Listo.";
 
 const KEYS = [
@@ -70,7 +70,7 @@ async function applyBackground() {
     const T = themesApi();
     const data = buildTheme();
     const cur = T.getCurrentTheme && T.getCurrentTheme();
-    if (cur && cur.id && cur.id !== THEME_ID) storage.prevTheme = cur.id;
+    if (cur && cur.id && cur.id !== THEME_ID) storage.prevThemeId = cur.id;
     T.themes[THEME_ID] = { id: THEME_ID, selected: false, data: data };
     await T.selectTheme(THEME_ID);
     if (!(T.themes[THEME_ID] && T.themes[THEME_ID].selected)) {
@@ -85,7 +85,7 @@ async function applyBackground() {
 async function removeBackground() {
   try {
     const T = themesApi();
-    const prev = storage.prevTheme;
+    const prev = storage.prevThemeId;
     if (prev && T.themes[prev]) {
       await T.selectTheme(prev);
       if (!T.themes[prev].selected) await T.selectTheme(T.themes[prev]);
