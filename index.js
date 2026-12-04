@@ -7,6 +7,7 @@ const Forms=y.Forms,useProxy=p.useProxy;
 // UNVERIFIED in a real client: vendetta.themes API (themes, selectTheme, getCurrentTheme), the theme "background"
 // field, the semantic color keys, and whether a GIF animates or a local file:// path is readable by the app.
 const THEME_ID = "fondo-personalizado-plugin";
+const THEME_URL = "https://yeruzadc.github.io/fondo/fondo-theme.json";   // hosted theme, installed with the client's own installer
 const DEFAULT_URL = "https://yeruzadc.github.io/fondo/fondo.jpg";   // the bundled photo, hosted in the same repo
 if (storage.customUrl === undefined) storage.customUrl = "";
 if (storage.blur === undefined) storage.blur = "0";
@@ -85,6 +86,23 @@ async function applyBackground() {
   } catch (e) { say("Error: " + (e && e.message ? e.message : e)); }
 }
 
+// Method A: let the client download and install the hosted theme itself (the same path as Themes > +).
+async function applyOfficial() {
+  try {
+    const T = themesApi();
+    if (typeof T.installTheme !== "function") throw new Error("Este cliente no tiene installTheme");
+    const cur = T.getCurrentTheme && T.getCurrentTheme();
+    if (cur && cur.id && cur.id !== THEME_ID && cur.id !== THEME_URL) storage.prevThemeId = cur.id;
+    try { if (T.themes[THEME_URL] && typeof T.removeTheme === "function") await T.removeTheme(THEME_URL); } catch (e) {}
+    say("Descargando el tema...");
+    await T.installTheme(THEME_URL);
+    await T.selectTheme(THEME_URL);
+    if (!(T.themes[THEME_URL] && T.themes[THEME_URL].selected)) await T.selectTheme(T.themes[THEME_URL]);
+    say("Tema del repositorio instalado y seleccionado. Ahora pulsa 'Reiniciar app'.");
+    toast("Tema instalado");
+  } catch (e) { say("Error (metodo oficial): " + (e && e.message ? e.message : e)); }
+}
+
 async function removeBackground() {
   try {
     const T = themesApi();
@@ -113,6 +131,12 @@ function runDiag() {
     L.push("tema activo: " + (cur && cur.id ? cur.id : "ninguno"));
     const nt = (typeof globalThis !== "undefined" ? globalThis : window).__vendetta_theme;
     L.push("tema cargado al iniciar: " + (nt ? "si (fondo: " + (nt.data && nt.data.background ? "si" : "no") + ")" : "NO"));
+    const mt = th && th[THEME_ID];
+    if (mt && mt.data && mt.data.background) L.push("mi tema, fondo: " + mt.data.background.url);
+    const ot = th && th[THEME_URL];
+    L.push("tema del repo: " + (ot ? "existe, selected=" + ot.selected : "no instalado"));
+    const g = typeof globalThis !== "undefined" ? globalThis : window;
+    L.push("globales: " + (Object.keys(g).filter(function (k) { return /vendetta|revenge|kettu|theme/i.test(k); }).join(", ") || "(ninguna)"));
     L.push("reinicio nativo: " + (ReactNative.NativeModules && ReactNative.NativeModules.BundleUpdaterManager ? "si" : "no"));
   } catch (e) { L.push("error: " + (e && e.message ? e.message : e)); }
   storage.diag = L.join("\n");
@@ -142,7 +166,8 @@ function Settings() {
       h(FormSwitchRow, { label: "Capas claras (en vez de oscuras)", value: !!storage.light,
         onValueChange: function (v) { storage.light = v; } })),
     h(FormSection, { title: "Acciones" },
-      h(FormRow, { label: "1. Aplicar fondo", subLabel: "Crea y activa el tema (no reinicia solo)", onPress: applyBackground }),
+      h(FormRow, { label: "1A. Aplicar con el tema del repositorio", subLabel: "Metodo oficial: usa fondo-theme.json de tu repo fondo", onPress: applyOfficial }),
+      h(FormRow, { label: "1B. Aplicar con mis ajustes", subLabel: "Metodo propio: usa el enlace, desenfoque y opacidades de arriba", onPress: applyBackground }),
       h(FormRow, { label: "2. Reiniciar app", subLabel: "Necesario para ver el fondo", onPress: function () { if (!restart()) say("No pude reiniciar solo: cierra Discord por completo y abrelo."); } }),
       h(FormRow, { label: "Quitar fondo", subLabel: "Vuelve a tu tema anterior", onPress: removeBackground }),
       h(FormText, pad, storage.status)),
