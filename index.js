@@ -1,0 +1,130 @@
+(function(u,a,R,i,n,y,p){"use strict";
+const React=a.React,ReactNative=a.ReactNative,FluxDispatcher=a.FluxDispatcher;
+const findByProps=R.findByProps,findByName=R.findByName;
+const patcher=n.patcher,logger=n.logger,storage=i.storage,vendetta=n;
+const Forms=y.Forms,useProxy=p.useProxy;
+// Fondo personalizado: builds a Vendetta/Kettu/Revenge theme with a background image/GIF and selects it.
+// UNVERIFIED in a real client: vendetta.themes API (themes, selectTheme, getCurrentTheme), the theme "background"
+// field, the semantic color keys, and whether a GIF animates or a local file:// path is readable by the app.
+const THEME_ID = "fondo-personalizado-plugin";
+if (storage.source === undefined) storage.source = "";
+if (storage.blur === undefined) storage.blur = "0";
+if (storage.imgAlpha === undefined) storage.imgAlpha = "100";
+if (storage.layerAlpha === undefined) storage.layerAlpha = "55";
+if (storage.light === undefined) storage.light = false;
+if (storage.prevTheme === undefined) storage.prevTheme = null;
+storage.status = "Listo.";
+
+const KEYS = [
+  "BACKGROUND_PRIMARY", "BACKGROUND_SECONDARY", "BACKGROUND_SECONDARY_ALT", "BACKGROUND_TERTIARY",
+  "BACKGROUND_MOBILE_PRIMARY", "BACKGROUND_MOBILE_SECONDARY", "BACKGROUND_FLOATING", "CHAT_BACKGROUND",
+  "BG_BASE_PRIMARY", "BG_BASE_SECONDARY", "BG_BASE_TERTIARY", "BG_SURFACE_OVERLAY", "BG_SURFACE_RAISED"
+];
+
+function say(msg) { try { storage.status = String(msg); } catch (e) {} logger.log("[Fondo] " + msg); }
+function num(v, lo, hi, def) {
+  const n = parseFloat(String(v).replace(",", "."));
+  return isNaN(n) ? def : Math.max(lo, Math.min(hi, n));
+}
+function toast(msg) { try { vendetta.ui.toasts.showToast(msg); } catch (e) {} }
+
+function normalizeSource(src) {
+  src = String(src || "").trim();
+  if (!src) return "";
+  if (src.charAt(0) === "/") return "file://" + src;   // /storage/emulated/0/... -> file://
+  return src;
+}
+
+function buildTheme() {
+  const url = normalizeSource(storage.source);
+  if (!url) throw new Error("Escribe el enlace o la ruta de la imagen primero");
+  const a = Math.round(num(storage.layerAlpha, 0, 100, 55) / 100 * 255).toString(16).padStart(2, "0");
+  const base = (storage.light ? "#ffffff" : "#000000") + a;
+  const sem = {};
+  KEYS.forEach(function (k) { sem[k] = [base, base]; });   // same color in both slots: no dark/light ordering risk
+  return {
+    name: "Fondo personalizado", description: "Generado por el plugin Fondo personalizado",
+    authors: [{ name: "YeruzaDC" }], spec: 2,
+    semanticColors: sem, rawColors: {},
+    background: { url: url, blur: num(storage.blur, 0, 50, 0), alpha: num(storage.imgAlpha, 0, 100, 100) / 100 }
+  };
+}
+
+function themesApi() {
+  const T = vendetta.themes;
+  if (!T || !T.themes || typeof T.selectTheme !== "function")
+    throw new Error("Este cliente no expone la API de temas al plugin. Usa el archivo fondo-theme.json como tema.");
+  return T;
+}
+
+function restart() {
+  try {
+    const M = ReactNative.NativeModules && ReactNative.NativeModules.BundleUpdaterManager;
+    if (M && M.reload) { M.reload(); return true; }
+  } catch (e) {}
+  return false;
+}
+
+async function applyBackground() {
+  try {
+    const T = themesApi();
+    const data = buildTheme();
+    const cur = T.getCurrentTheme && T.getCurrentTheme();
+    if (cur && cur.id && cur.id !== THEME_ID) storage.prevTheme = cur.id;
+    T.themes[THEME_ID] = { id: THEME_ID, selected: false, data: data };
+    await T.selectTheme(THEME_ID);
+    if (!(T.themes[THEME_ID] && T.themes[THEME_ID].selected)) {
+      await T.selectTheme(T.themes[THEME_ID]);   // some builds take the theme object instead of the id
+    }
+    say("Fondo aplicado. Reiniciando la app...");
+    toast("Fondo aplicado");
+    if (!restart()) say("Fondo aplicado. Cierra y abre Discord por completo para verlo.");
+  } catch (e) { say("Error: " + (e && e.message ? e.message : e)); }
+}
+
+async function removeBackground() {
+  try {
+    const T = themesApi();
+    const prev = storage.prevTheme;
+    if (prev && T.themes[prev]) {
+      await T.selectTheme(prev);
+      if (!T.themes[prev].selected) await T.selectTheme(T.themes[prev]);
+    } else {
+      await T.selectTheme(null);
+    }
+    say("Fondo quitado. Reiniciando la app...");
+    if (!restart()) say("Fondo quitado. Cierra y abre Discord por completo.");
+  } catch (e) { say("Error: " + (e && e.message ? e.message : e)); }
+}
+
+function Settings() {
+  useProxy(storage);
+  const h = React.createElement;
+  const { FormSection, FormRow, FormInput, FormSwitchRow, FormText } = Forms;
+  const pad = { style: { marginLeft: 16, marginTop: 8, marginRight: 16 } };
+  return h(ReactNative.ScrollView, { style: { paddingBottom: 24 } },
+    h(FormSection, { title: "Imagen o GIF" },
+      h(FormInput, { title: "Enlace o ruta de la imagen", placeholder: "https://usuario.github.io/repo/fondo.jpg",
+        value: storage.source, onChange: function (v) { storage.source = v; },
+        helpText: "Lo mas seguro es un enlace https (por ejemplo subiendo la imagen a tu repositorio de GitHub). Una ruta como /storage/emulated/0/Pictures/fondo.jpg puede no ser legible por la app." })),
+    h(FormSection, { title: "Ajustes" },
+      h(FormInput, { title: "Desenfoque (0-50)", value: String(storage.blur), keyboardType: "numeric",
+        onChange: function (v) { storage.blur = v; } }),
+      h(FormInput, { title: "Visibilidad de la imagen (0-100)", value: String(storage.imgAlpha), keyboardType: "numeric",
+        onChange: function (v) { storage.imgAlpha = v; } }),
+      h(FormInput, { title: "Opacidad de las capas de Discord (0-100)", value: String(storage.layerAlpha), keyboardType: "numeric",
+        helpText: "Mas bajo = se ve mas la imagen; mas alto = mas legible.", onChange: function (v) { storage.layerAlpha = v; } }),
+      h(FormSwitchRow, { label: "Capas claras (en vez de oscuras)", value: !!storage.light,
+        onValueChange: function (v) { storage.light = v; } })),
+    h(FormSection, { title: "Acciones" },
+      h(FormRow, { label: "Aplicar fondo", subLabel: "Crea y activa el tema, y reinicia la app", onPress: applyBackground }),
+      h(FormRow, { label: "Quitar fondo", subLabel: "Vuelve a tu tema anterior", onPress: removeBackground }),
+      h(FormText, pad, storage.status)),
+    h(FormText, pad, "El fondo es un tema: sigue activo aunque desactives el plugin. Para quitarlo usa 'Quitar fondo'."));
+}
+
+function onLoad() {}
+function onUnload() {}
+var g={onLoad:typeof onLoad==="function"?onLoad:undefined,onUnload:typeof onUnload==="function"?onUnload:undefined,settings:typeof Settings==="function"?Settings:undefined};
+return u.default=g,Object.defineProperty(u,"__esModule",{value:!0}),u
+})({},vendetta.metro.common,vendetta.metro,vendetta.plugin,vendetta,vendetta.ui.components,vendetta.storage);
