@@ -14,7 +14,9 @@ if (storage.imgAlpha === undefined) storage.imgAlpha = "100";
 if (storage.layerAlpha === undefined) storage.layerAlpha = "55";
 if (storage.light === undefined) storage.light = false;
 if (storage.prevThemeId === undefined) storage.prevThemeId = "";
-storage.status = "Listo.";
+if (storage.lastResult === undefined) storage.lastResult = "";
+if (storage.diag === undefined) storage.diag = "";
+storage.status = storage.lastResult || "Listo.";
 
 const KEYS = [
   "BACKGROUND_PRIMARY", "BACKGROUND_SECONDARY", "BACKGROUND_SECONDARY_ALT", "BACKGROUND_TERTIARY",
@@ -22,7 +24,7 @@ const KEYS = [
   "BG_BASE_PRIMARY", "BG_BASE_SECONDARY", "BG_BASE_TERTIARY", "BG_SURFACE_OVERLAY", "BG_SURFACE_RAISED"
 ];
 
-function say(msg) { try { storage.status = String(msg); } catch (e) {} logger.log("[Fondo] " + msg); }
+function say(msg) { try { storage.status = String(msg); storage.lastResult = String(msg); } catch (e) {} logger.log("[Fondo] " + msg); }
 function num(v, lo, hi, def) {
   const n = parseFloat(String(v).replace(",", "."));
   return isNaN(n) ? def : Math.max(lo, Math.min(hi, n));
@@ -78,9 +80,8 @@ async function applyBackground() {
     if (!(T.themes[THEME_ID] && T.themes[THEME_ID].selected)) {
       await T.selectTheme(T.themes[THEME_ID]);   // some builds take the theme object instead of the id
     }
-    say("Fondo aplicado. Reiniciando la app...");
+    say("Tema creado y seleccionado. Ahora pulsa 'Reiniciar app' (o cierra Discord por completo y abrelo).");
     toast("Fondo aplicado");
-    if (!restart()) say("Fondo aplicado. Cierra y abre Discord por completo para verlo.");
   } catch (e) { say("Error: " + (e && e.message ? e.message : e)); }
 }
 
@@ -94,9 +95,27 @@ async function removeBackground() {
     } else {
       await T.selectTheme(null);
     }
-    say("Fondo quitado. Reiniciando la app...");
-    if (!restart()) say("Fondo quitado. Cierra y abre Discord por completo.");
+    say("Fondo quitado. Pulsa 'Reiniciar app' (o cierra Discord por completo y abrelo).");
   } catch (e) { say("Error: " + (e && e.message ? e.message : e)); }
+}
+
+function runDiag() {
+  const L = [];
+  try {
+    const T = vendetta.themes;
+    L.push("API de temas: " + (T ? "si" : "NO"));
+    if (T) L.push("funciones: " + Object.keys(T).join(", "));
+    const th = T && T.themes;
+    L.push("temas instalados: " + (th ? Object.keys(th).length : "?"));
+    const mine = th && th[THEME_ID];
+    L.push("mi tema: " + (mine ? "existe, selected=" + mine.selected : "no existe"));
+    const cur = T && typeof T.getCurrentTheme === "function" ? T.getCurrentTheme() : null;
+    L.push("tema activo: " + (cur && cur.id ? cur.id : "ninguno"));
+    const nt = (typeof globalThis !== "undefined" ? globalThis : window).__vendetta_theme;
+    L.push("tema cargado al iniciar: " + (nt ? "si (fondo: " + (nt.data && nt.data.background ? "si" : "no") + ")" : "NO"));
+    L.push("reinicio nativo: " + (ReactNative.NativeModules && ReactNative.NativeModules.BundleUpdaterManager ? "si" : "no"));
+  } catch (e) { L.push("error: " + (e && e.message ? e.message : e)); }
+  storage.diag = L.join("\n");
 }
 
 function Settings() {
@@ -123,9 +142,13 @@ function Settings() {
       h(FormSwitchRow, { label: "Capas claras (en vez de oscuras)", value: !!storage.light,
         onValueChange: function (v) { storage.light = v; } })),
     h(FormSection, { title: "Acciones" },
-      h(FormRow, { label: "Aplicar fondo", subLabel: "Crea y activa el tema, y reinicia la app", onPress: applyBackground }),
+      h(FormRow, { label: "1. Aplicar fondo", subLabel: "Crea y activa el tema (no reinicia solo)", onPress: applyBackground }),
+      h(FormRow, { label: "2. Reiniciar app", subLabel: "Necesario para ver el fondo", onPress: function () { if (!restart()) say("No pude reiniciar solo: cierra Discord por completo y abrelo."); } }),
       h(FormRow, { label: "Quitar fondo", subLabel: "Vuelve a tu tema anterior", onPress: removeBackground }),
       h(FormText, pad, storage.status)),
+    h(FormSection, { title: "Diagnostico" },
+      h(FormRow, { label: "Revisar estado de temas", subLabel: "Muestra que partes funcionan en tu Kettu", onPress: runDiag }),
+      h(FormText, pad, storage.diag || "(sin datos: pulsa Revisar estado de temas)")),
     h(FormText, pad, "El fondo es un tema: sigue activo aunque desactives el plugin. Para quitarlo usa 'Quitar fondo'."));
 }
 
