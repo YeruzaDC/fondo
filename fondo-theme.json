@@ -1,6 +1,6 @@
 {
   "name": "Fondo personalizado",
-  "description": "Cambia TU_ENLACE por el enlace https de tu imagen o GIF",
+  "description": "Fondo con la foto fondo.jpg del repositorio fondo",
   "authors": [
     {
       "name": "YeruzaDC"
@@ -63,7 +63,7 @@
   },
   "rawColors": {},
   "background": {
-    "url": "https://yeruzadc.github.io/fls/fondo.jpg",
+    "url": "https://yeruzadc.github.io/fondo/fondo.jpg",
     "blur": 0,
     "alpha": 1
   }

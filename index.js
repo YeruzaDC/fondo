@@ -7,7 +7,8 @@ const Forms=y.Forms,useProxy=p.useProxy;
 // UNVERIFIED in a real client: vendetta.themes API (themes, selectTheme, getCurrentTheme), the theme "background"
 // field, the semantic color keys, and whether a GIF animates or a local file:// path is readable by the app.
 const THEME_ID = "fondo-personalizado-plugin";
-if (storage.source === undefined) storage.source = "";
+const DEFAULT_URL = "https://yeruzadc.github.io/fondo/fondo.jpg";   // the bundled photo, hosted in the same repo
+if (storage.customUrl === undefined) storage.customUrl = "";
 if (storage.blur === undefined) storage.blur = "0";
 if (storage.imgAlpha === undefined) storage.imgAlpha = "100";
 if (storage.layerAlpha === undefined) storage.layerAlpha = "55";
@@ -35,9 +36,10 @@ function normalizeSource(src) {
   return src;
 }
 
+function effectiveSource() { return normalizeSource(storage.customUrl) || DEFAULT_URL; }
+
 function buildTheme() {
-  const url = normalizeSource(storage.source);
-  if (!url) throw new Error("Escribe el enlace o la ruta de la imagen primero");
+  const url = effectiveSource();
   const a = Math.round(num(storage.layerAlpha, 0, 100, 55) / 100 * 255).toString(16).padStart(2, "0");
   const base = (storage.light ? "#ffffff" : "#000000") + a;
   const sem = {};
@@ -103,10 +105,14 @@ function Settings() {
   const { FormSection, FormRow, FormInput, FormSwitchRow, FormText } = Forms;
   const pad = { style: { marginLeft: 16, marginTop: 8, marginRight: 16 } };
   return h(ReactNative.ScrollView, { style: { paddingBottom: 24 } },
-    h(FormSection, { title: "Imagen o GIF" },
-      h(FormInput, { title: "Enlace o ruta de la imagen", placeholder: "https://usuario.github.io/repo/fondo.jpg",
-        value: storage.source, onChange: function (v) { storage.source = v; },
-        helpText: "Lo mas seguro es un enlace https (por ejemplo subiendo la imagen a tu repositorio de GitHub). Una ruta como /storage/emulated/0/Pictures/fondo.jpg puede no ser legible por la app." })),
+    h(FormSection, { title: "Foto incluida" },
+      h(FormRow, { label: "Usar mi foto (fondo.jpg)", subLabel: "Borra el enlace de abajo y vuelve a la foto del repositorio",
+        onPress: function () { storage.customUrl = ""; say("Se usara la foto incluida."); } })),
+    h(FormSection, { title: "Otra foto o GIF (con enlace)" },
+      h(FormInput, { title: "Enlace directo de la imagen o GIF", placeholder: "https://.../imagen.jpg  o  https://.../animado.gif",
+        value: storage.customUrl, onChange: function (v) { storage.customUrl = v; },
+        helpText: "Opcional. Si lo llenas, se usa en lugar de la foto incluida. Debe ser un enlace directo (termina en .jpg, .png o .gif)." }),
+      h(FormText, pad, "Se usara: " + effectiveSource())),
     h(FormSection, { title: "Ajustes" },
       h(FormInput, { title: "Desenfoque (0-50)", value: String(storage.blur), keyboardType: "numeric",
         onChange: function (v) { storage.blur = v; } }),
